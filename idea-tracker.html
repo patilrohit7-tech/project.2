@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Idea tracker</title>
+<style>
+:root{--g:#17633f;--l:#eaf4ee;--t:#17241d;--w:#fff}
+*{box-sizing:border-box}body{margin:0 auto;max-width:40rem;padding:1rem;font:1rem/1.45 system-ui,sans-serif;color:var(--t);background:var(--w)}
+h1{margin:0 0 .5rem;color:var(--g)}h2{font-size:1.05rem;background:var(--g);color:var(--w);padding:.5rem .75rem;margin:1.25rem 0 0;display:flex;justify-content:space-between}
+article{background:var(--l);padding:.75rem;margin-top:2px;overflow-wrap:anywhere}h3{margin:0 0 .25rem;font-size:1rem}p{margin:.25rem 0}
+label{display:block;margin-top:.5rem}select,textarea,button{font:inherit;width:100%;padding:.5rem;border:1px solid var(--g);border-radius:4px}
+button{margin-top:.5rem;background:var(--g);color:var(--w)}summary{color:var(--g);cursor:pointer;padding:.5rem 0}
+</style>
+</head>
+<body>
+<h1>Idea tracker</h1>
+<label>Demo view (not a real sign-in)
+<select id="role"><option value="youth">Young person (read only)</option><option value="staff">Staff</option><option value="leader">Youth leader</option></select></label>
+<p id="status" role="status"></p>
+<main id="board"></main>
+<script>
+const STAGES=['Suggested','Under discussion','Approved','In progress','Done'];
+const KEY='ideaTracker';
+// Simulated data. Replace with the prototype's approved ideas.
+let ideas=[
+ {id:1,title:'Homework corner',stage:'Suggested',owner:'Youth leader',comment:''},
+ {id:2,title:'Friday music session',stage:'Under discussion',owner:'Youth leader',comment:'Checking which room is free.'},
+ {id:3,title:'Water refill point',stage:'Approved',owner:'Centre staff',comment:'Agreed. Location to be chosen.'},
+ {id:4,title:'Mural wall',stage:'In progress',owner:'Centre staff',comment:'Sketches are being collected.'},
+ {id:5,title:'Board game shelf',stage:'Done',owner:'Youth leader'}
+];
+try{const s=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(s))ideas=s}catch(e){}
+const $=id=>document.getElementById(id);
+function el(tag,text,parent){const n=document.createElement(tag);if(text)n.textContent=text;if(parent)parent.append(n);return n}
+const canEdit=()=>['staff','leader'].includes($('role').value);
+
+function updateIdea(id,stage,comment){
+  const idea=ideas.find(i=>i.id===id);
+  if(!canEdit()||!idea||!STAGES.includes(stage))return false;
+  idea.stage=stage;idea.comment=String(comment??'').trim();
+  try{localStorage.setItem(KEY,JSON.stringify(ideas))}catch(e){}
+  render();return true;
+}
+function render(){
+  $('board').replaceChildren();
+  // Ideas still pending or rejected in moderation never appear.
+  const shown=ideas.filter(i=>!['pending','rejected'].includes(i.moderation));
+  for(const stage of STAGES){
+    const list=shown.filter(i=>i.stage===stage);
+    const sec=el('section','',$('board'));
+    const h=el('h2','',sec);el('span',stage,h);el('span',String(list.length),h);
+    if(!list.length)el('p','No ideas at this stage.',el('article','',sec));
+    for(const i of list){
+      const a=el('article','',sec);a.dataset.id=i.id;
+      el('h3',i.title,a);
+      el('p','Responsible: '+(i.owner||'Not assigned yet'),a);
+      el('p','Latest update: '+((i.comment||'').trim()||'No update yet'),a);
+      if(!canEdit())continue;
+      const d=el('details','',a);el('summary','Edit stage and update',d);
+      const sl=el('label','Stage',d),sel=el('select','',sl);
+      STAGES.forEach(s=>el('option',s,sel));sel.value=i.stage;
+      const cl=el('label','Short update',d),box=el('textarea','',cl);box.maxLength=160;box.value=i.comment||'';
+      const b=el('button','Save update',d);
+      b.onclick=()=>{if(updateIdea(i.id,sel.value,box.value))$('status').textContent=`Saved "${i.title}" as ${sel.value}.`};
+    }
+  }
+}
+$('role').onchange=()=>{$('status').textContent='';render()};
+render();
+</script>
+</body>
+</html>
